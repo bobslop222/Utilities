@@ -1,27 +1,27 @@
-import Database from "better-sqlite3";
+import { DatabaseSync } from "node:sqlite";
 import fs from "node:fs";
 import path from "node:path";
 
 /**
- * SQLite-Verbindung (eine pro Server-Prozess).
+ * SQLite-Verbindung (eine pro Server-Prozess) über das in Node eingebaute node:sqlite
+ * (kein natives Kompilieren nötig, Node >= 22.13).
  * Pfad per JOBMATCH_DB änderbar, Standard: ./data/jobmatch.db
  */
 const DB_PATH = process.env.JOBMATCH_DB || path.join(process.cwd(), "data", "jobmatch.db");
 
 declare global {
-  var __jobmatchDb: Database.Database | undefined;
+  var __jobmatchDb: DatabaseSync | undefined;
 }
 
-function open(): Database.Database {
+function open(): DatabaseSync {
   fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
-  const db = new Database(DB_PATH);
-  db.pragma("journal_mode = WAL");
-  db.pragma("foreign_keys = ON");
+  const db = new DatabaseSync(DB_PATH);
+  db.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;");
   migrate(db);
   return db;
 }
 
-function migrate(db: Database.Database) {
+function migrate(db: DatabaseSync) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS jobs (
       id              INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -62,9 +62,23 @@ function migrate(db: Database.Database) {
   `);
 }
 
-export function getDb(): Database.Database {
+export function getDb(): DatabaseSync {
   if (!globalThis.__jobmatchDb) globalThis.__jobmatchDb = open();
   return globalThis.__jobmatchDb;
 }
 
 export const nowIso = () => new Date().toISOString();
+
+/** Führt fn in einer Transaktion aus (node:sqlite hat kein db.transaction()). */
+export function transaction<T>(fn: () => T): T {
+  const db = getDb();
+  db.exec("BEGIN");
+  try {
+    const result = fn();
+    db.exec("COMMIT");
+    return result;
+  } catch (e) {
+    db.exec("ROLLBACK");
+    throw e;
+  }
+}

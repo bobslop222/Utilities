@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { getDb, nowIso } from "./db";
+import { getDb, nowIso, transaction } from "./db";
 import { getSettings } from "./settings";
 import { activeSources } from "./sources";
 import { createPoliteFetcher, SourceBlockedError } from "./sources/http";
@@ -54,13 +54,17 @@ function upsertJobs(jobs: NormalizedJob[], result: SourceRunResult, out: ImportR
   const touch = db.prepare("UPDATE jobs SET last_seen_at = ? WHERE id = ?");
 
   const now = nowIso();
-  db.transaction(() => {
+  transaction(() => {
     for (const j of jobs) {
       const hash = contentHash(j);
       const existing =
-        (bySourceId.get(j.source, j.sourceId) as ExistingRow | undefined) ??
-        (byUrl.get(j.externalUrl ?? j.url, j.externalUrl ?? j.url) as ExistingRow | undefined);
-      const params = { ...j, occupations: JSON.stringify(j.occupations), now, hash };
+        (bySourceId.get(j.source, j.sourceId) as unknown as ExistingRow | undefined) ??
+        (byUrl.get(j.externalUrl ?? j.url, j.externalUrl ?? j.url) as unknown as ExistingRow | undefined);
+      const params = {
+        source: j.source, sourceId: j.sourceId, url: j.url, externalUrl: j.externalUrl, title: j.title,
+        company: j.company, location: j.location, postalCode: j.postalCode, remoteStatus: j.remoteStatus,
+        occupations: JSON.stringify(j.occupations), publishedAt: j.publishedAt, now, hash,
+      };
       if (!existing) {
         const info = insert.run(params);
         result.newCount++;
@@ -74,7 +78,7 @@ function upsertJobs(jobs: NormalizedJob[], result: SourceRunResult, out: ImportR
         result.unchangedCount++;
       }
     }
-  })();
+  });
 }
 
 async function doImport(): Promise<ImportResult> {
@@ -118,7 +122,7 @@ async function doImport(): Promise<ImportResult> {
           `SELECT id, source_id FROM jobs WHERE source = ? AND description IS NULL AND status != 'ausgeblendet'
            ORDER BY first_seen_at DESC, published_at DESC LIMIT ?`,
         )
-        .all(source.id, MAX_DETAILS_PER_RUN) as { id: number; source_id: string }[];
+        .all(source.id, MAX_DETAILS_PER_RUN) as unknown as { id: number; source_id: string }[];
       const setDesc = db.prepare("UPDATE jobs SET description = ? WHERE id = ?");
       let detailErrors = 0;
       for (const row of missing) {
@@ -155,6 +159,6 @@ async function doImport(): Promise<ImportResult> {
 export function lastImport(): ImportResult | null {
   const row = getDb()
     .prepare("SELECT result_json FROM import_runs WHERE result_json IS NOT NULL ORDER BY id DESC LIMIT 1")
-    .get() as { result_json: string } | undefined;
+    .get() as unknown as { result_json: string } | undefined;
   return row ? (JSON.parse(row.result_json) as ImportResult) : null;
 }

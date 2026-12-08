@@ -28,7 +28,7 @@ export const DEFAULT_SETTINGS: Settings = {
 const KEY = "settings";
 
 export function getSettings(): Settings {
-  const row = getDb().prepare("SELECT value FROM settings WHERE key = ?").get(KEY) as
+  const row = getDb().prepare("SELECT value FROM settings WHERE key = ?").get(KEY) as unknown as
     | { value: string }
     | undefined;
   if (!row) return DEFAULT_SETTINGS;

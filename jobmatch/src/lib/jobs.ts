@@ -57,7 +57,7 @@ const norm = (s: string) => s.toLocaleLowerCase("de-DE");
 export function listJobs(query: JobQuery) {
   const settings = getSettings();
   const matcher = buildMatcher(settings.keywords, settings.excludeTerms);
-  const rows = getDb().prepare("SELECT * FROM jobs").all() as Row[];
+  const rows = getDb().prepare("SELECT * FROM jobs").all() as unknown as Row[];
 
   const q = norm(query.q?.trim() ?? "");
   const loc = norm(query.location?.trim() ?? "");

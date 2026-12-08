@@ -4,11 +4,12 @@ Lokale Web-App für die eigene Jobsuche: holt Stellenanzeigen aus der Jobbörse 
 Bundesagentur für Arbeit, speichert sie in SQLite und zeigt sie als kompakte Liste
 mit gefundenen Keywords, Filtern und Markierungen (Merken / Beworben / Ausblenden).
 
-Stack: Next.js 16 (App Router), TypeScript, SQLite (`better-sqlite3`).
+Stack: Next.js 16 (App Router), TypeScript, SQLite über das in Node eingebaute `node:sqlite`
+(kein Kompilieren nötig, also auch kein Visual Studio unter Windows).
 
 ## Starten
 
-Voraussetzung: Node.js ≥ 22.
+Voraussetzung: Node.js ≥ 22.13 (empfohlen: aktuelle LTS).
 
 ```bash
 cd jobmatch
@@ -16,6 +17,10 @@ npm install
 npm run build
 npm start          # http://localhost:3000
 ```
+
+Windows PowerShell 5.1 kennt kein `&&` – die Befehle einzeln nacheinander ausführen.
+Die Meldung `ExperimentalWarning: SQLite is an experimental feature` ist harmlos.
+Die `npm warn ERESOLVE ... eslint`-Warnungen beim Installieren ebenfalls.
 
 Für die Entwicklung reicht `npm run dev`.
 
